@@ -1,6 +1,8 @@
 # Réveillon 2027 · Recife
 Cartão de Dellanio e Família com fogos interativos sobre o Marco Zero do Recife.
 
+[Abrir o cartão no GitHub Pages](https://dellanio.github.io/reveillon-2027/)
+
 [Baixe o cartão completo](https://raw.githubusercontent.com/dellanio/reveillon-2027/main/index.html) e abra o arquivo salvo no navegador.
 
 ## Uso
@@ -13,7 +15,7 @@ Abra index.html em navegador com WebGL 2 e Web Audio. Nenhum servidor é necess�
 - O botão com seta circular repete a apresentação. A casa retorna ao início.
 
 ## Desenvolvimento
-Use Node 24. Na pasta do projeto execute npm ci, npm test e npm run build. O arquivo de saída é index.html.
+Use Node 24. Na pasta do projeto execute npm ci, npm test e npm run build. O build gera `index.html` e uma cópia idêntica em `docs/index.html`. Para atualizar o GitHub Pages, envie a pasta `docs` gerada junto com as alterações na branch `main`.
 O template contém os controles e o CSS. src/app.js define as entradas, o roteiro e a programação do show. Altere os dois textos em src/letters.js e recompile. O relógio está em src/sim/sim.ts. O botão de esperar a virada usa um instante fixo, não uma consulta a servidor.
 
 ## Renderização e créditos

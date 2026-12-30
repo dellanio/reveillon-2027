@@ -20,3 +20,35 @@ test('Partículas válidas em todos os formatos',()=>{
  assert.ok(list.every(p=>p.length>=3&&p.every(Number.isFinite)))
  }
 })
+import {PerspectiveCamera} from 'three'
+import {navigation} from './src/navigation.js'
+test('O gesto de pinça altera o campo de visão e permite disparar ao mover a câmera',()=>{
+ const handlers={}
+ const canvas={addEventListener:(name,fn)=>handlers[name]=fn,setPointerCapture(){}}
+ const old={}
+ const mocks={innerWidth:390,innerHeight:844,document:{querySelectorAll:()=>[]},addEventListener(){},matchMedia:()=>({matches:true})}
+ for(const key in mocks){old[key]=globalThis[key];globalThis[key]=mocks[key]}
+ try{
+  let launches=0
+  const cam=new PerspectiveCamera(),nav=navigation(cam,canvas)
+  const event=(id,x)=>({pointerId:id,clientX:x,clientY:422,preventDefault(){}})
+  nav.attach(()=>launches++,()=>{})
+  const fov=cam.fov
+  handlers.pointerdown(event(1,145))
+  handlers.pointerdown(event(2,245))
+  handlers.pointermove(event(1,95))
+  handlers.pointermove(event(2,295))
+  assert.ok(cam.fov<fov)
+  assert.ok(launches>0)
+  const dir=nav.ray(.5,.5)
+  handlers.pointermove(event(1,140))
+  handlers.pointermove(event(2,340))
+  assert.ok(dir.distanceTo(nav.ray(.5,.5))>.02)
+  handlers.pointerup(event(2,340))
+  handlers.pointercancel(event(1,140))
+  nav.preset('geral',true)
+  assert.equal(cam.fov,fov)
+  assert.ok(cam.position.length()<1e-9)
+  for(const view of ['torre','praca','mar','ceu']){nav.preset(view,true);assert.ok(nav.ray(.5,.5).length()>.99)}
+ }finally{for(const k in old)if(old[k]===undefined)delete globalThis[k];else globalThis[k]=old[k]}
+})

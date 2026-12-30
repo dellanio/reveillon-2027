@@ -8,7 +8,7 @@ import {unlock,cue} from './audio.js'
 import {lettering,words} from './letters.js'
 const $=id=>document.getElementById(id),now=()=>Date.now()/1000
 const types={surprise:'Surpresa',chrysanthemum:'Crisântemo',willow:'Salgueiro',peony:'Peônia',palm:'Palmeira',crossette:'Cruzeta',ring:'Anel',heart:'Coração',strobe:'Cintilante',ball:'Esfera'}
-let mode,start,shots=[],lastTick=11,selected='surprise',random=createRandom(17),scene,prior=-1
+let mode,start,shots=[],lastTick=11,selected='surprise',random=createRandom(17),scene,prior=-Infinity,auto=-1
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 const keys=Object.keys(types).slice(1)
 function add(burst,x,y,key='surprise',radius=1,idx=-1,climb=1.38){
@@ -34,34 +34,37 @@ function choreograph(){
 function ui(){
  $('title').hidden=$('actions').hidden=mode!=='home'
  $('live').hidden=now()>=midnight
- $('home').hidden=mode==='home';$('again').hidden=$('foot').hidden=mode!=='free'
+ $('home').hidden=mode==='home';$('again').hidden=mode!=='free';$('foot').hidden=false;$('tip').hidden=mode!=='home'
  $('clock').hidden=true
 }
 function enter(next){
- releaseScreen();if(next==='live'||next==='play')keepScreen();mode=next;start=next==='live'?midnight:now()+(next==='play'?3:0);prior=-1;shots=[];lastTick=11;ui()
+ releaseScreen();if(next==='live'||next==='play')keepScreen();mode=next;start=next==='live'?midnight:now()+(next==='play'?3:0);prior=-Infinity;auto=-1;shots=[];lastTick=11;ui();scene.nav.preset('geral',true);document.body.classList.remove('exploring')
  if(next==='home'){
  if(!reduced){add(-1,.175,.22,'chrysanthemum',.84,6);add(-.64,.802,.19,'peony',.7,4)}
  }else choreograph()
 }
-function launch(x,y){
+function interact(){
+ document.body.classList.add('exploring')
+ $('tip').hidden=true;unlock()
+}
+function launch(x,y,button=false){
  const t=timeAt(now(),start)
- if(mode!=='free'||t-prior<.19)return
- prior=t;unlock()
- add(t+1.04,Math.min(.93,Math.max(.07,x)),Math.min(innerHeight>innerWidth?.47:.335,Math.max(.115,y)),selected,.72+random()*.35,-1,1.04)
- if(shots.length>18)shots.shift()
- $('tip').hidden=true
+ if(!button&&t-prior<.19)return
+ prior=t;interact()
+ add(t+1.04,x,y,selected,.78+random()*.35,-1,1.04)
+ const s=shots.at(-1)
+ Object.assign(s,{intro:false,manual:true,at:scene.aim(x,y),size:s.radius*(innerWidth<innerHeight?1.7:1)})
+ if(shots.filter(f=>f.manual).length>15)shots.splice(shots.findIndex(f=>f.manual),1)
 }
 for(const [k,name] of Object.entries(types)){
  const el=document.createElement('button')
  el.innerHTML=portrait(k==='surprise'?null:k)+name
  el.setAttribute('aria-pressed',k===selected);el.onclick=()=>{
  selected=k;for(const b of $('list').children)b.setAttribute('aria-pressed',b===el)
- el.scrollIntoView({block:'nearest',inline:'nearest'});launch(.22+random()*.56,.17+random()*.13)
+ el.scrollIntoView({block:'nearest',inline:'nearest'});launch(.32+random()*.36,.19+random()*.11,true)
  }
  $('list').append(el)
 }
-$('view').onpointerdown=e=>{if(mode==='free')launch(e.clientX/innerWidth,e.clientY/innerHeight)}
-$('view').onpointermove=e=>{if(e.buttons&1)launch(e.clientX/innerWidth,e.clientY/innerHeight)}
 $('go').onclick=$('again').onclick=()=>{unlock();enter('play')}
 $('home').onclick=()=>enter('home')
 $('live').onclick=()=>{unlock();enter(now()>=midnight?'play':'live')}
@@ -69,7 +72,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape')enter('home');if(e.code==='Sp
 function frame(){
  const t=timeAt(now(),start)
  if(mode==='home'){
- if(!reduced&&t>prior+2.85){prior=t;add(t+1.4,random()<.5?.175:.79,.16+random()*.13,random()>.46?'willow':'chrysanthemum',.74,random()>.5?6:1)}
+ if(!reduced&&t>auto+2.85&&!document.body.classList.contains('exploring')){auto=t;add(t+1.4,random()<.5?.175:.79,.16+random()*.13,random()>.46?'willow':'chrysanthemum',.74,random()>.5?6:1)}
  if(now()>=midnight)$('live').hidden=true
  }else if(mode!=='free'){
  if(t<0){
@@ -79,24 +82,30 @@ function frame(){
  $('label').textContent=mode==='live'?'Até a meia-noite · Recife':''
  if(n<=10&&n!==lastTick){lastTick=n;cue(.5,'tick')}
  }else $('clock').hidden=true
- if(t>=25.5){mode='free';releaseScreen();ui();$('tip').hidden=false}
+ if(t>=25.5){mode='free';releaseScreen();ui();$('tip').hidden=document.body.classList.contains('exploring')}
  }
  shots=shots.filter(s=>t-s.burst<12)
  for(const s of shots){
  const a=t-s.burst
- if(mode==='home')continue
+ if(mode==='home'&&!s.manual)continue
  if(!s.up&&a>=-s.climb){s.up=true;if(a+s.climb<.55)cue(s.x,'up')}
  if(!s.sounded&&a>=0){s.sounded=true;if(a<.65)cue(s.x,'boom',.8+(s.seed%57)/100)}
  }
  scene.render(shots,t)
  words(mode==='home'?-1:t,mode==='free')
- if(mode==='live'&&t< -12)setTimeout(()=>requestAnimationFrame(frame),120);else requestAnimationFrame(frame)
+ if(mode==='live'&&t< -12&&!shots.some(s=>s.manual)&&!document.body.classList.contains('exploring'))setTimeout(()=>requestAnimationFrame(frame),120);else requestAnimationFrame(frame)
+}
+$('toggle').onclick=()=>{
+ const hide=$('foot').classList.toggle('fold')
+ $('toggle').setAttribute('aria-expanded',!hide)
+ $('toggle').title=hide?'Mostrar controles':'Ocultar controles'
+ $('toggle').setAttribute('aria-label',$('toggle').title)
 }
 async function boot(){
  scene=await createScene($('view'))
  await Promise.all(['Script','Classic','Sans'].map(f=>document.fonts.load('36px '+f)))
  lettering();addEventListener('resize',()=>{scene.resize();lettering()})
- enter('home');frame();$('status').hidden=true
+ scene.nav.attach(launch,interact);enter('home');frame();$('status').hidden=true
 }
 boot().catch(e=>{console.error(e);$('status').textContent='Não foi possível iniciar. Abra o arquivo no Chrome ou Safari com WebGL 2 ativado.'})
 let screenLock=null

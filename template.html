@@ -9,6 +9,47 @@ header{position:fixed;top:max(env(safe-area-inset-top),18px);left:var(--edge);ri
 #status{position:fixed;inset:0;display:grid;place-content:center;background:#040d20;text-align:center;color:var(--gold);padding:30px}
 @media(max-aspect-ratio:1/1){#title,#clock{top:28%}#title div{font-size:20vw}#title section{font-size:11vw}#actions{flex-direction:column;width:min(82vw,318px);gap:9px;bottom:max(22px,env(safe-area-inset-bottom),5vh)}#clock{font-size:14vw}header{top:max(14px,env(safe-area-inset-top))}.brand{font-size:10px;gap:6px}footer{max-width:98vw}#list button{min-width:70px}}
 @media(max-height:510px){header{top:max(8px,env(safe-area-inset-top))}#actions{bottom:max(7px,env(safe-area-inset-bottom))}button{height:42px}#list button{height:52px;gap:1px;min-width:68px;font-size:10px}#list svg{height:27px}footer{bottom:4px}#tip{font-size:11px;padding:3px 10px}.brand svg{width:26px}}
+
+#title{top:19%}#title div{font-size:min(10vw,12vh)}#title section{font-size:min(5vw,5.7vh)}
+#actions{bottom:auto;top:31.5%;flex-direction:row;width:auto;gap:9px}
+#actions button{height:44px;font-size:13px;padding:0 19px}
+footer{width:max-content;max-width:min(96vw,1000px);gap:7px;bottom:max(10px,env(safe-area-inset-bottom));pointer-events:none}
+footer button,footer #list,footer nav{pointer-events:auto}
+#tip{font-size:12px;font-weight:400;padding:5px 12px;color:#f7f2e7}
+#tip span{display:none}#tip b{font-weight:400}
+@media(pointer:coarse),(max-width:680px){#tip b{display:none}#tip span{display:inline}}
+#list{padding:4px;scrollbar-width:none;touch-action:pan-x;overscroll-behavior:contain;border-radius:23px;background:#050e1dd9;border-color:#b0c8e44d}
+#list::-webkit-scrollbar{display:none}
+#list button{height:66px;flex-shrink:0;min-width:78px;font-size:12px;padding:3px 10px;gap:3px}
+#list svg{width:33px;height:33px}
+#list button[aria-pressed=true]{background:#f3d39526;box-shadow:inset 0 0 0 1px #f4c883}
+.views,nav{display:flex;gap:6px}nav{border-radius:30px;border:1px solid #b0c8e44d;background:#040e20e0;backdrop-filter:blur(12px);padding:3px;gap:2px}nav button{background:none;font-size:13px;padding:0 18px;height:37px;border:none;backdrop-filter:none}
+nav button{transition:none}nav button[aria-pressed=true]{background:#ffe5b4;color:#281a10}
+#toggle{height:45px;width:45px;padding:0;background:#040e20e0}
+.fold #toggle svg{transform:rotate(180deg)}
+.fold #list,.fold nav,.fold #tip,.exploring #title{display:none}
+.exploring #actions{top:max(18px,env(safe-area-inset-top))}
+.exploring #actions button{height:40px;padding:0 13px}
+.exploring #actions svg{width:15px}
+@media(max-aspect-ratio:1/1){
+ #title{top:21%}#title div{font-size:min(17vw,11vh)}#title section{font-size:min(9vw,5vh)}
+ #actions{top:32%;gap:7px}#actions button{height:44px;font-size:12px;padding:0 13px;gap:6px}#actions svg{width:15px}
+}
+@media(max-width:680px){
+ #list button{min-width:75px;font-size:12px}nav button{padding:0 clamp(9px,3.2vw,17px);font-size:12px}
+ #tip{font-size:clamp(9px,2.9vw,12px);padding:6px 10px}
+ .exploring #actions{top:max(15px,env(safe-area-inset-top));left:var(--edge);transform:none}
+ .exploring:has(#actions:not([hidden])) .brand{visibility:hidden}
+ .exploring #actions button{font-size:11px;padding:0 10px}
+ .exploring #actions svg{display:none}
+}
+@media(max-height:630px) and (min-aspect-ratio:1/1){
+ #list button{min-width:66px;height:51px;font-size:10px;padding:2px 7px}#list svg{width:26px;height:26px}
+ #tip{display:none}footer{bottom:max(4px,env(safe-area-inset-bottom));gap:3px}
+ nav button{height:30px;font-size:11px;padding:0 15px}#toggle{height:38px;width:38px}
+ #actions button{height:37px;font-size:11px;padding:0 12px}#title{top:16%}#actions{top:28%}
+}
+@media(max-width:365px){nav button{padding:0 8px}#actions button{font-size:11px;padding:0 9px}}
 </style>
 <canvas id="view" aria-label="Vista do Marco Zero do Recife e da Torre de Cristal. Toque no céu para soltar fogos."></canvas><div id="shade"></div><canvas id="ink"></canvas>
 <header><div class="brand"><svg viewBox="0 0 44 44" fill="none" stroke="currentColor"><circle cx="22" cy="22" r="15"/><path d="M22 1L25 16 35 9 28 19 43 22 28 25 35 35 25 28 22 43 19 28 9 35 16 25 1 22 16 19 9 9 19 16Z" fill="#0a172e"/><path d="M22 1V43L19 28 1 22H43L28 19Z" fill="currentColor"/></svg><div>Recife<span>Marco Zero</span></div></div>
@@ -18,6 +59,10 @@ header{position:fixed;top:max(env(safe-area-inset-top),18px);left:var(--edge);ri
 <div id="title"><div>Réveillon</div><section><i></i>2027<i></i></section></div>
 <div id="clock" hidden><span id="digits"></span><small id="label"></small></div>
 <div id="actions"><button id="go"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4L20 12 6 20Z"/></svg>Assistir agora</button><button id="live"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7V12L16 14"/></svg>Esperar a virada</button></div>
-<footer hidden id="foot"><span id="tip">Escolha um fogo e toque no céu</span><div id="list" aria-label="Tipos de fogos"></div></footer>
+<footer id="foot">
+<div id="tip"><span>Arraste para disparar · Dois dedos para girar e ampliar</span><b>Clique para disparar · Botão direito para girar · Roda para zoom</b></div>
+<div id="list" role="group" aria-label="Tipos de fogos"></div>
+<div class="views"><nav aria-label="Vistas da orla"><button data-preset="geral">Geral</button><button data-preset="praca">Praça</button><button data-preset="torre">Torre</button><button data-preset="mar">Mar</button><button data-preset="ceu">Céu</button></nav>
+<button id="toggle" title="Ocultar controles" aria-expanded="true" aria-label="Ocultar controles"><svg viewBox="0 0 24 24"><path d="M6 9L12 15 18 9"/></svg></button></div></footer>
 <div id="status" role="status">Preparando o céu do Recife…</div>
 <script>/*app*/</script></html>

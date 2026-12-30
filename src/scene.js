@@ -1,115 +1,137 @@
 import {createRenderer,fitToWindow} from './render/renderer.ts'
 import * as T from 'three'
 import {Show} from './fire/show.mjs'
-const vert=`void main(){gl_Position=vec4(position.xy,0.,1.);}`
-const shader=`
-uniform sampler2D photo,fx;
-uniform vec2 res;
-uniform float tm,scale,quay,ratio;
-uniform vec4 pos[6];
-uniform vec3 hue[6];
+import {harbour} from './harbour.js'
+import {navigation} from './navigation.js'
+const noise=`
 float hash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
-vec3 lightAt(vec2 uv){
- vec3 a=texture2D(fx,uv).rgb;
- vec3 b=textureLod(fx,uv,2.).rgb;
- vec3 c=textureLod(fx,uv,4.).rgb;
- return 1.-exp(-max(vec3(0.),(a*1.8+b*1.35+c*1.1)));
-}
+`
+const skyShader=noise+`
+uniform sampler2D fx;
+uniform vec2 res;
+uniform mat4 unproject;
+uniform float tm;
+uniform vec3 flash[4],origin[4];
 void main(){
  vec2 uv=gl_FragCoord.xy/res;
- vec2 p=vec2(uv.x,(uv.y-quay)/scale+.263);
- float h=uv.y-quay;
- #ifdef WATER
- float depth=clamp(-h/quay,0.,1.);
- vec2 q=vWorld.xz;
- float a=n(q*vec2(.11,.45)+vec2(tm*.55,tm*.72));
- float b=n(q*vec2(.17,.62)-vec2(tm*.41,tm*.92));
+ vec4 a=unproject*vec4(uv*2.-1.,.5,1.);
+ vec3 dir=normalize(a.xyz);
+ vec2 st=vec2(atan(dir.x,-dir.z),asin(dir.y));
+ float h=max(dir.y,0.);
+ vec3 sky=mix(vec3(.012,.034,.089),vec3(.12,.161,.297),exp(-h*9.));
+ vec2 p=st*vec2(4.,18.)+tm*.009;
+ sky+=vec3(.074,.058,.075)*n(p)*n(p*3.)*exp(-h*6.);
+ vec2 grid=st*138.;
+ float s=hash(floor(grid));
+ sky+=smoothstep(.79,1.,s)*(.65+.33*sin(s*510.+tm*1.5))*exp(-length(fract(grid)-.5)*16.);
+ float moon=length(dir-normalize(vec3(-.83,.31,-.39)));
+ sky+=vec3(1.,.9,.74)*(.21*exp(-moon*14.)+1.-smoothstep(.025,.026,moon));
+ float horizon=exp(-abs(dir.y+.037)*1100.);
+ sky+=horizon*vec3(.93,.56,.22)*smoothstep(.3,.88,n(vec2(st.x*1300.,1.)));
+ vec3 fire=texture2D(fx,uv).rgb*1.9+textureLod(fx,uv,2.).rgb*1.5+textureLod(fx,uv,4.).rgb*1.15;
+ sky+=1.-exp(-fire);
+ for(int i=0;i<4;i++){
+ float rad=length(dir-normalize(origin[i]-cameraPosition));
+ float haze=n(p*3.+tm*.08)*.56+n(p*7.-tm*.1)*.3+n(p*14.+tm*.14)*.14;
+ sky+=flash[i]*(.24*exp(-rad*8.)+.85*exp(-rad*60.)+.24*haze*exp(-rad*9.));
+ }
+ gl_FragColor=vec4(sky,1.);
+}`
+const waves=noise+`
+uniform float tm;
+uniform sampler2D mirror;
+uniform vec2 res;
+uniform vec3 flash[4],origin[4];
+varying vec3 wp;
+void main(){
+ vec2 uv=gl_FragCoord.xy/res;
+ vec3 eye=normalize(cameraPosition-wp);
+ vec2 p=wp.xz;
+ float a=n(p*vec2(.038,.11)+vec2(tm*.53,tm*.72));
+ float b=n(p*vec2(.075,.19)-vec2(tm*.41,tm*.92));
+ float c=n(p*vec2(.19,.26)+tm*.81);
  float wave=a+b-1.;
- vec2 st=vec2(p.x,.263*(1.-depth))+vec2(wave*.009,(a-b)*.019)*smoothstep(0.,.14,depth);
- vec3 col=texture2D(photo,clamp(st,vec2(.001),vec2(.999,.262))).rgb*(.99+.3*wave);
- vec2 refl=vec2(uv.x+wave*.12,quay+depth*.92+(a-b)*.19);
- vec3 spark=textureLod(fx,refl,1.9).rgb;
- col+=(1.-exp(-spark*4.))*(.45+.5*a);
- for(int i=0;i<6;i++){
-   vec4 f=pos[i];float d=abs(uv.x-f.x+wave*.08);
-   col+=hue[i]*f.z*(.22+.8*a*a)*exp(-d*19.)*(.08+.44*abs(wave));
- }
- // Keep Brennand's tower, pedestal and foreground breakwater rigid.
- vec2 original=vec2(p.x,.263*(1.-depth));
- float shaft=1.-smoothstep(.011,.014,abs(p.x-.918));
- float plinth=(1.-smoothstep(.041,.044,abs(p.x-.92)))*smoothstep(.274,.303,depth);
- float rocks=smoothstep(.64,.72,depth+(p.x-.81)*1.6+.04*sin(uv.x*34.)) * smoothstep(.66,.77,p.x);
- float solid=max(shaft,max(plinth,rocks));
- col=mix(col,texture2D(photo,original).rgb,solid);
- gl_FragColor=vec4(col,1.);
- #else
- vec3 col=texture2D(photo,p).rgb;
- col=mix(col,vec3(.009,.023,.078)+vec3(.02,.038,.072)*(1.-uv.y),smoothstep(.92,1.04,p.y));
- vec2 stars=uv*res/19.;float s=hash(floor(stars));
- float sky=1.-smoothstep(.14,.36,max(max(col.r,col.g),col.b));
- col+=sky*smoothstep(.89,.99,s)*(.55+.43*sin(s*510.+tm*1.5))*exp(-length(fract(stars)-.5)*29.);
- float clearSky=smoothstep(.40,.55,p.y);
- float tower=1.-smoothstep(.009,.014,abs(p.x-.918));
- tower*=1.-smoothstep(.736,.786,p.y);
- float mask=clearSky*(1.-tower);
- col+=lightAt(uv)*mask;
- for(int i=0;i<6;i++){
-   vec4 f=pos[i];vec2 delta=(uv-f.xy)*vec2(ratio,1.);
-   float rad=length(delta);
-   float haze=n(delta*13.+tm*.08)*.56+n(delta*38.-tm*.1)*.3+n(delta*103.+tm*.14)*.14;
-   col+=hue[i]*f.z*((.28*exp(-rad*7.)+.8*exp(-rad*39.))*mask+(.04+.28*col)*exp(-abs(delta.x)*4.)*(1.-mask));
-   col+=(vec3(.15)+hue[i]*f.z)*max(0.,haze-.34)*.38*f.w*exp(-rad*9.)*mask;
+ vec2 smear=vec2(wave*.022,(a-b)*.13+(c-.5)*.033);
+ vec2 ref=clamp(vec2(uv.x,1.-uv.y)+smear,vec2(.002),vec2(.998));
+ vec3 light=texture2D(mirror,ref).rgb*.55;
+ light+=texture2D(mirror,ref+vec2(.001,.018)).rgb*.23;
+ light+=texture2D(mirror,ref-vec2(.001,.018)).rgb*.22;
+ float fresnel=pow(1.-abs(eye.y),3.);
+ vec3 col=vec3(.008,.035,.075)+vec3(.02,.05,.093)*(wave+.3);
+ col+=light*(.16+.73*fresnel+.43*c)*smoothstep(.01,.26,length(light));
+ for(int i=0;i<4;i++){
+ vec3 towards=normalize(origin[i]-wp);
+ float l=pow(max(0.,dot(reflect(-eye,vec3(0,1,0)),towards)),18.);
+ col+=flash[i]*l*(.12+.39*a*c);
  }
  gl_FragColor=vec4(col,1.);
- #endif
 }`
 export async function createScene(canvas){
  const r=createRenderer(canvas)
  const photo=await new T.TextureLoader().loadAsync(SCENE)
+ photo.anisotropy=Math.min(8,r.capabilities.getMaxAnisotropy())
  const hdr=!!r.extensions.get('EXT_color_buffer_float')
  const target=new T.WebGLRenderTarget(1,1,{type:hdr?T.HalfFloatType:T.UnsignedByteType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,depthBuffer:false})
- const cam=new T.PerspectiveCamera(2*Math.atan(.32)*180/Math.PI,1,1,6000)
+ const reflection=new T.WebGLRenderTarget(1,1)
+ const cam=new T.PerspectiveCamera(50,1,1,18000),virtual=cam.clone()
+ const nav=navigation(cam,canvas)
  const shared=Object.fromEntries('tail heat randomness glitter crackle drag gravity trails'.split(' ').map(k=>[k,{value:1}]))
- Object.assign(shared,{base:{value:0},wind:{value:new T.Vector3(3,0,1)},tall:{value:1},shutter:{value:.012}})
- const show=new Show(shared,{segments:21,specks:10})
- const u={photo:{value:photo},fx:{value:target.texture},tm:{value:0},res:{value:new T.Vector2()},scale:{value:1},quay:{value:.263},ratio:{value:1},pos:{value:Array.from({length:6},()=>new T.Vector4(0,0,0,0))},hue:{value:Array.from({length:6},()=>new T.Color())}}
+ Object.assign(shared,{base:{value:-170},wind:{value:new T.Vector3(3,0,1)},tall:{value:1},shutter:{value:.012}})
+ const show=new Show(shared,{segments:19,specks:9})
+ const u={photo:{value:photo},fx:{value:target.texture},mirror:{value:reflection.texture},tm:{value:0},res:{value:new T.Vector2()},unproject:{value:new T.Matrix4()},origin:{value:Array.from({length:4},()=>new T.Vector3(1,0,0))},flash:{value:Array.from({length:4},()=>new T.Color())}}
  const world=new T.Scene()
- const bg=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:u,vertexShader:vert,fragmentShader:shader,depthWrite:false,depthTest:false}))
- bg.frustumCulled=false;bg.renderOrder=-1;world.add(bg)
- const water=new T.Mesh(new T.PlaneGeometry(4000,1000,145,96),new T.ShaderMaterial({uniforms:u,defines:{WATER:1},vertexShader:`
- uniform float tm;varying vec3 vWorld;
- void main(){
- vec4 v=modelMatrix*vec4(position,1.);
- v.y+=.085*sin(v.x*.47+v.z*.86+tm*1.4)+.048*cos(v.z*.63-v.x*.25-tm*1.78);
- vWorld=v.xyz;gl_Position=projectionMatrix*viewMatrix*v;}`,fragmentShader:'varying vec3 vWorld;\n'+shader}))
- water.rotation.x=-Math.PI/2;water.position.z=-501;world.add(water)
+ const bg=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:u,vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:skyShader,depthWrite:false,depthTest:false}))
+ bg.frustumCulled=false;bg.renderOrder=-2;world.add(bg)
+ harbour(world,u)
+ const water=new T.Mesh(new T.PlaneGeometry(20000,20000,192,192),new T.ShaderMaterial({uniforms:u,vertexShader:`
+ uniform float tm;varying vec3 wp;
+ void main(){vec4 v=modelMatrix*vec4(position,1.);
+ v.y+=.65*sin(v.x*.017+v.z*.019+tm*1.4)+.23*cos(v.z*.013-v.x*.005-tm*1.78);
+ wp=v.xyz;gl_Position=projectionMatrix*viewMatrix*v;}`,fragmentShader:waves}))
+ water.rotation.x=-Math.PI/2;water.position.y=-224;water.renderOrder=2;world.add(water)
+ const size=new T.Vector2()
  function resize(){
- const w=innerWidth,h=innerHeight,ratio=w/h
- fitToWindow(r,cam);r.getDrawingBufferSize(u.res.value)
- target.setSize(u.res.value.x,u.res.value.y);shared.tall.value=u.res.value.y
- u.ratio.value=ratio
- u.scale.value=Math.min(1.13,Math.max(.36,ratio*.57))
- u.quay.value=ratio<1?.265:Math.min(.282,.24+ratio*.014)
- shared.base.value=(u.quay.value+.22*u.scale.value-.5)*1000
- water.position.y=-(.5-u.quay.value)*.64*1001-.17
+   fitToWindow(r,cam);nav.update();r.getDrawingBufferSize(size)
+   target.setSize(size.x,size.y);reflection.setSize(Math.ceil(size.x*.55),Math.ceil(size.y*.55))
+   shared.tall.value=size.y
  }
  resize()
+ function pass(eye,mirror){
+   water.visible=!mirror
+   show.simplify(mirror)
+   r.setRenderTarget(target);r.render(show,eye)
+   const dst=mirror?reflection:null
+   if(mirror)u.res.value.set(dst.width,dst.height);else u.res.value.copy(size)
+   u.unproject.value.copy(eye.matrixWorld).setPosition(0,0,0).multiply(eye.projectionMatrixInverse)
+   r.setRenderTarget(dst);r.render(world,eye)
+ }
+ function aim(x,y){
+   const d=nav.ray(x,y)
+   d.y=Math.max(d.y,.07);d.normalize()
+   const at=d.multiplyScalar(1780).add(cam.position)
+   return [at.x,at.y,at.z]
+ }
  function render(shots,time){
- u.tm.value=time
- const aspect=cam.aspect
- for(const s of shots){
- const y=aspect<1?(s.intro?.445+(s.y-.2)*.45:s.y):s.y
- s.at=[(s.x-.5)*aspect*1000,(.5-y)*1000,-1562.5]
- s.size=s.radius*Math.min(1,aspect*1.12)
+   nav.tick();u.tm.value=time
+   const ratio=cam.aspect,f=Math.min(.903*ratio,1.72),shift=ratio<1?.03:-.075
+   for(const s of shots){
+     if(s.manual)continue
+     const y=ratio<1&&s.intro?.41+(s.y-.2)*.45:s.y
+     s.at=[(s.x-.5)*ratio*1950/f,(.5-y+shift*.5)*1950/f,-1950]
+     s.size=s.radius*Math.min(2.52,1.6/f)
+   }
+   const {lights}=show.pose(shots,time)
+   lights.sort((a,b)=>b.power-a.power)
+   for(let i=0;i<4;i++){
+     const l=lights[i]
+     if(!l){u.flash.value[i].setRGB(0,0,0);continue}
+     u.origin.value[i].fromArray(l.at);u.flash.value[i].copy(l.color).multiplyScalar(l.power/150000)
+   }
+   virtual.copy(cam);virtual.position.y=-448-cam.position.y;virtual.rotation.x=-cam.rotation.x
+   virtual.projectionMatrix.elements[9]*=-1;virtual.projectionMatrixInverse.copy(virtual.projectionMatrix).invert();virtual.updateMatrixWorld()
+   if(cam.rotation.x<cam.fov*Math.PI/360+.15)pass(virtual,true)
+   pass(cam,false)
  }
- const {lights}=show.pose(shots,time);show.simplify(false)
- lights.sort((a,b)=>b.power-a.power)
- for(let i=0;i<6;i++){
- const f=lights[i],v=u.pos.value[i];if(!f){v.set(0,0,0,0);continue}
- v.set(.5+f.at[0]/(aspect*1000),.5+f.at[1]/1000,f.power/150000,Math.min(1,f.wide*.01));u.hue.value[i].copy(f.color)
- }
- r.setRenderTarget(target);r.render(show,cam);r.setRenderTarget(null);r.render(world,cam)
- }
- return {render,resize}
+ return {render,resize,aim,nav}
 }

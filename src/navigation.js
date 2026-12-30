@@ -1,8 +1,8 @@
 import * as T from 'three'
 const clamp=T.MathUtils.clamp
-const angles={geral:[0,0,1],praca:[-.018,-.092,1.98],torre:[.524,-.034,1.27],mar:[-1.04,-.09,1.02],ceu:[0,.31,1]}
+export const angles={galpoes:[-.767,-.199,1.015,308,-460],artesanato:[.933,-.241,1.02,218,-900],arrecifes:[.31,-.288,.915,312,202],geral:[0,0,1],praca:[-.018,-.092,1.98],torre:[.524,-.034,1.27],mar:[-1.04,-.09,1.02],ceu:[0,.31,1]}
 export function navigation(cam,canvas) {
- let zoom=1,yaw=0,pitch=0,next=null,prev=0,focus='geral'
+ let zoom=1,yaw=0,pitch=0,rise=0,offset=0,next=null,prev=0,focus='geral'
  function update(){
    const w=innerWidth,h=innerHeight,ratio=w/h
    const f=Math.min(w*.903,h*1.72)*zoom
@@ -11,7 +11,7 @@ export function navigation(cam,canvas) {
    const travel=clamp((zoom-1)*128,-80,300)
    const arm=travel-170
    cam.rotation.set(pitch,-yaw,0,'YXZ')
-   cam.position.set(arm*Math.sin(yaw),Math.min(62,travel*.22)+Math.sin(pitch)*55,-170-arm*Math.cos(yaw))
+   cam.position.set(arm*Math.sin(yaw),rise+Math.min(62,travel*.22)+Math.sin(pitch)*55,offset-170-arm*Math.cos(yaw))
    cam.updateProjectionMatrix()
    cam.projectionMatrix.elements[9]=(ratio<1?.03:-.075)/zoom
    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
@@ -22,17 +22,20 @@ export function navigation(cam,canvas) {
    document.querySelectorAll('[data-preset]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.preset===name))
  }
  function preset(name,instant=false){
-   const [a,b,s]=angles[name]
-   next=[yaw+Math.atan2(Math.sin(a-yaw),Math.cos(a-yaw)),b,name==='torre'&&innerWidth<innerHeight?1.66:s]
+   const [a,b,s,height=0,forward=0]=angles[name]
+   next=[yaw+Math.atan2(Math.sin(a-yaw),Math.cos(a-yaw)),b,name==='torre'&&innerWidth<innerHeight?1.66:s,height,forward]
    announce(name)
-   if(instant||matchMedia('(prefers-reduced-motion: reduce)').matches){[yaw,pitch,zoom]=next;next=null;update()}
+   const tab=document.querySelector?.('[data-preset="'+name+'"]')
+   if(tab)tab.scrollIntoView({block:'nearest',inline:'center',behavior:instant||matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+   if(instant||matchMedia('(prefers-reduced-motion: reduce)').matches){[yaw,pitch,zoom,rise,offset]=next;next=null;update()}
  }
  function tick(){
    const t=performance.now(),dt=Math.min(.08,(t-prev)/1000);prev=t
    if(!next)return
    const mix=1-Math.exp(-dt*8)
    yaw+=(next[0]-yaw)*mix;pitch+=(next[1]-pitch)*mix;zoom+=(next[2]-zoom)*mix
-   if(Math.hypot(next[0]-yaw,next[1]-pitch,next[2]-zoom)<.0003){[yaw,pitch,zoom]=next;next=null}
+   rise+=(next[3]-rise)*mix;offset+=(next[4]-offset)*mix
+   if(Math.hypot(next[0]-yaw,next[1]-pitch,next[2]-zoom)<.0003){[yaw,pitch,zoom,rise,offset]=next;next=null}
    update()
  }
  function ray(x,y){

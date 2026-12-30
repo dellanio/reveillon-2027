@@ -1,7 +1,7 @@
+import {buildPort} from './port.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {createRandom} from './sim/random.ts'
-const sea=-224
 const vs=`
  varying vec2 st; varying vec3 wp;
  void main(){st=uv;wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}
@@ -16,6 +16,17 @@ export function harbour(scene,shared){
  // Fill the strip formerly hidden by the tower with adjacent warehouse bays.
  if(pt.x>.902&&pt.x<.934)pt.x-=.043;
  vec3 c=texture2D(photo,pt).rgb;
+ // The old panorama contains the same side roofs and pavement figures.
+ // Exclude those silhouettes where the new volume or plaza takes their place.
+ if(wp.z< -1890.&&abs(wp.x)>531.&&pt.y<.444)discard;
+ if(abs(wp.y+196.)<.02 && wp.z< -1500.){
+   if(wp.x< -441.||wp.x>433.)discard;
+   float radius=length(vec2(wp.x+30.,(wp.z+1689.)*.99));
+   vec2 seam=abs(fract(wp.xz*.083)-.5);
+   vec3 paving=vec3(.74,.52,.4)*(.98+.09*sin(wp.x*.017));
+   paving*=1.-.12*smoothstep(.435,.5,max(seam.x,seam.y));
+   c=mix(c,paving,smoothstep(187.,213.,radius));
+ }
  if(pt.y>.456 && c.b>c.r*1.34 && c.b>c.g*1.24 && c.b>.145)discard;
  for(int i=0;i<4;i++){
  vec3 d=(origin[i]-wp)*.001;
@@ -40,12 +51,6 @@ export function harbour(scene,shared){
  const ground=y=>196*1500/(y-470)
  for(let y=618;y<666;y++)quad([[0,y,ground(y)],[1672,y,ground(y)],[1672,y+1,ground(y+1)],[0,y+1,ground(y+1)]])
  facade(0,1672,666,698,1500)
- for(const [x,r,top,edge] of [[0,406,528,585],[1245,1672,543,586]]){
-   const front=ground(656)
-   facade(x,r,edge,657,front)
-   quad([[x,top,front+78],[r,top,front+78],[r,edge,front],[x,edge,front]])
-   for(const a of [x,r])quad([[a,edge,front],[a,top,front+78],[a,top+68,front+78],[a,656,front]])
- }
  scene.add(new T.Mesh(mergeGeometries(panels),stone))
  const props=[]
  function form(g,x,y,z,color,ry=0,rz=0){
@@ -63,9 +68,18 @@ export function harbour(scene,shared){
  void main(){
  float x=wp.x-392.,z=wp.z+840.;
  float row=470.-wp.y/.56;
- float r=row<315.?22.:18.;
+ float r=row<315.?max(2.,min(19.,(row-210.)*.39)):18.;
  vec3 color=texture2D(photo,vec2((1536.+r*sin(atan(x,z)-.438))/1672.,1.-row/941.)).rgb;
  color*=.83+.21*cos(atan(x,z)-.45);
+ vec3 normal=normalize(vec3(x,0.,z)),eye=normalize(cameraPosition-wp);
+ float crystal=smoothstep(84.,105.,wp.y);
+ color=mix(color,vec3(.97,.64,.28),crystal*.22);
+ float thickness=clamp(1.-length(vec2(x,z))*.034,.24,1.);
+ float wrap=max(0.,dot(-normal,normalize(vec3(-.62,.32,-.73)))*.5+.5);
+ float transmission=exp(-1.9*thickness)*wrap*crystal;
+ color+=vec3(1.,.59,.22)*transmission;
+ color+=vec3(.37,.45,.63)*pow(1.-abs(dot(normal,eye)),4.)*(.28+crystal);
+ for(int j=0;j<4;j++)color+=flash[j]*crystal*exp(-thickness*1.4)*max(0.,dot(-normal,normalize(origin[j]-wp)));
  for(int i=0;i<4;i++)color+=(color+.11)*.21*flash[i];
  gl_FragColor=vec4(color,1.);
  }`})
@@ -83,49 +97,7 @@ export function harbour(scene,shared){
  box(tx,-187,tz,66,39,66,0x974c29,-.44)
  box(tx,-169,tz,68,2,68,0xffb765,-.44)
  for(let i=0;i<6;i++)form(new T.CylinderGeometry(11,11,2.2,32),tx,[-167,-162,74,84,87,90][i],tz,0xd49b59)
- for(let i=0;i<240;i++){
-   const t=random(),x=tx-86+t*1100
-   const z=tz+(random()-.5)*125+t*610
-   const size=11+random()*17
-   form(new T.DodecahedronGeometry(size,0),x,sea-4+random()*7,z,random()>.38?0x352f32:0x605144,t*20,random())
- }
- box(tx,-213,tz,141,26,108,0x635447,-.42)
- // Modelled harbour extensions around the limits of the approved front elevation.
- const blocks=[]
- for(const sign of [-1,1]){
-   for(let i=0;i<54;i++){
-     const x=sign*(888+i*110),z=-1570+Math.min(2400,i*46)
-     box(x,sea+8,z,128,20,164,0x34313a)
-     box(x,sea+58,z+61,3,80,3,0x342d32)
-     box(x,sea+98,z+61,8,6,7,0xffdf95)
-     const height=90+random()**2*239
-     const g=new T.BoxGeometry(110,height,106)
-     g.translate(x,sea+height/2,z-80);blocks.push(g)
-     box(x,sea+height,z-80,104,4,110,0x51424a)
-   }
- }
- scene.add(new T.Mesh(mergeGeometries(blocks),new T.ShaderMaterial({
-   uniforms:shared,vertexShader:vs,fragmentShader:`
-   uniform sampler2D photo;varying vec2 st;varying vec3 wp;
-   void main(){vec2 p=vec2(wp.x+wp.z,wp.y)/vec2(14.,19.);
-   float v=fract(sin(dot(floor(p),vec2(17.31,39.4)))*4271.29);
-   vec2 a=abs(fract(p)-.5);
-   float block=fract(sin(floor((abs(wp.x)-833.)/110.)*45.177)*441.473);
-   vec2 facade=vec2(mix(.094,.226,st.x),mix(.445,.578,st.y));
-   if(block>.54)facade=vec2(mix(.41,.539,st.x),mix(.349,.493,st.y));
-   if(block>.78)facade=vec2(mix(.616,.704,st.x),mix(.348,.492,st.y));
-   vec3 c=texture2D(photo,facade).rgb*(.39+.31*block)+vec3(.018,.026,.052);
-   if(wp.y< -154.)c=texture2D(photo,vec2(st.x*.185,.307+(.066*(wp.y+208.)/54.))).rgb*.82;
-   if(a.x<.29&&a.y<.25&&v>.69)c+=mix(vec3(.45,.68,.85),vec3(1.,.76,.4),step(.77,v))*.24;
-   gl_FragColor=vec4(c,1.);}`
- })))
- for(let i=0;i<15;i++){
-   const a=1.04+i*.29,x=Math.sin(a)*2240,z=-Math.cos(a)*2240
-   form(new T.CylinderGeometry(47,32,14,12).scale(1,1,.33),x,sea+6,z,0x867574,a)
-   box(x,sea+19,z,26,13,12,0xffcb78,a)
-   box(x,sea+35,z,2,57,2,0x645d5a)
-   box(x,sea+64,z,3,3,3,0xff9271)
- }
+ buildPort(scene,shared)
  const details=new T.Mesh(mergeGeometries(props),new T.ShaderMaterial({vertexColors:true,uniforms:shared,vertexShader:`
  varying vec3 tint;varying vec3 wp;
  void main(){wp=position;tint=color*(.55+.45*abs(dot(normal,normalize(vec3(.15,.79,.53)))));

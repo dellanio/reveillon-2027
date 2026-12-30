@@ -14,8 +14,35 @@ Abra index.html em navegador com WebGL 2 e Web Audio. Nenhum servidor é necess�
 - O espetáculo dura cerca de 26 segundos. Desde a abertura, deslize a barra no rodapé para escolher entre nove formatos de fogos e o modo Surpresa. Selecionar um formato dispara uma amostra. Toque ou arraste no céu para lançar outros. A tecla de espaço também lança um fogo quando o foco está fora dos botões.
 - No celular, arraste um dedo para lançar uma sequência. Arraste dois dedos para olhar ao redor e faça pinça para aproximar ou afastar. Os disparos continuam durante a navegação.
 - No computador, use o botão direito para girar e a roda para o zoom. As setas e as teclas + e − também funcionam.
-- Geral, Praça, Torre, Mar e Céu são atalhos de câmera. Geral e a tecla 0 restauram a vista inicial. A seta para baixo recolhe os controles.
+- Deslize a faixa de câmeras para escolher Geral, Praça, Galpões, Arrecifes, Artesanato, Torre, Mar ou Céu. Geral e a tecla 0 restauram a vista inicial. A seta para baixo recolhe os controles.
 - O botão com seta circular repete a apresentação. A casa retorna ao início.
+
+## A orla em 3D
+
+- [Galpões](https://dellanio.github.io/reveillon-2027/?vista=galpoes) mostra os três armazéns de telha alaranjada, o casario, a ponte e as duas torres ao longe.
+- [Arrecifes](https://dellanio.github.io/reveillon-2027/?vista=arrecifes) mostra o passeio da Torre de Cristal sobre a muralha, as esculturas, as rochas e a espuma do lado do mar.
+- [Artesanato](https://dellanio.github.io/reveillon-2027/?vista=artesanato) mostra o galpão com cobertura clara, o anexo de vidro, o gramado, o edifício elevado e os armazéns seguintes.
+
+Os volumes e as distâncias são interpretações das três referências fotográficas. A torre conserva o acabamento da arte inicial, sem os andaimes de manutenção. Os atalhos abrem a cena para exploração. Ao iniciar o espetáculo, a câmera volta à vista geral e aceita novos gestos imediatamente.
+
+## Acabamento visual
+
+| Técnica | Aplicação na cena |
+| --- | --- |
+| Ruído procedural | Variações de escala e cor nas superfícies e nas ondas. |
+| Mapeamento de normais | Relevo das rochas, dos telhados e da água, calculado a partir de um mapa de altura. |
+| Rugosidade | Textura com brilho variável por material e pela proximidade da linha d’água. |
+| Oclusão ambiente | Amostragem da profundidade da imagem em quatro direções e escurecimento local de juntas. |
+| Sombras suaves | Mapa direcional estático com filtro de nove amostras. Os fogos iluminam as superfícies separadamente. |
+| Espalhamento subsuperficial | Aproximação por espessura e contraluz na coroa da torre. |
+| Reflexão planar | Câmera espelhada da cena e dos fogos, com resolução reduzida e distorção pelas ondas. |
+| Cáusticas | Padrão animado projetado sobre um fundo raso simulado na faixa de arrebentação. |
+| Fresnel | Reflexos mais fortes em ângulos rasantes na água, no cristal e nos materiais molhados. |
+| Névoa volumétrica | Sete amostras entre a câmera e a superfície visível, com dispersão da luz de até quatro explosões. |
+| Brilho emissivo | Halos de várias escalas nas fontes intensas e nas faíscas. |
+| ACES | Mapeamento de tons no passe final seguido de conversão para sRGB. |
+
+O navegador usa alvos de renderização em meia precisão quando disponíveis e um caminho de 8 bits caso contrário. O cenário está em `src/port.js` e `src/harbour.js`. Os materiais, a água e os efeitos de imagem estão em `src/render/` e `src/scene.js`.
 
 ## Desenvolvimento
 Use Node 24. Na pasta do projeto execute npm ci, npm test e npm run build. O build gera `index.html` e uma cópia idêntica em `docs/index.html`. Para atualizar o GitHub Pages, envie a pasta `docs` gerada junto com as alterações na branch `main`.

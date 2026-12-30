@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 export function createRenderer(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({canvas, powerPreference:'high-performance',antialias:false})
-  renderer.toneMapping=THREE.NoToneMapping // compositing pass applies exposure once
+  renderer.toneMapping=THREE.ACESFilmicToneMapping
   return renderer
 }
 export function fitToWindow(renderer:THREE.WebGLRenderer,camera:THREE.PerspectiveCamera) {

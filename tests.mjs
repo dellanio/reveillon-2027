@@ -20,7 +20,7 @@ test('Partículas válidas em todos os formatos',()=>{
  assert.ok(list.every(p=>p.length>=3&&p.every(Number.isFinite)))
  }
 })
-import {PerspectiveCamera} from 'three'
+import {PerspectiveCamera,Scene,Box3} from 'three'
 import {navigation} from './src/navigation.js'
 test('O gesto de pinça altera o campo de visão e permite disparar ao mover a câmera',()=>{
  const handlers={}
@@ -49,6 +49,53 @@ test('O gesto de pinça altera o campo de visão e permite disparar ao mover a c
   nav.preset('geral',true)
   assert.equal(cam.fov,fov)
   assert.ok(cam.position.length()<1e-9)
-  for(const view of ['torre','praca','mar','ceu']){nav.preset(view,true);assert.ok(nav.ray(.5,.5).length()>.99)}
+  for(const view of ['torre','praca','galpoes','artesanato','arrecifes','mar','ceu']){nav.preset(view,true);assert.ok(nav.ray(.5,.5).length()>.99)}
  }finally{for(const k in old)if(old[k]===undefined)delete globalThis[k];else globalThis[k]=old[k]}
+})
+import {buildPort,warehouses,finish} from './src/port.js'
+import {surfaceMap} from './src/render/finishes.js'
+
+test('Orla do Recife, com três galpões à esquerda e o quebra-mar contínuo sob a torre',()=>{
+ const world=new Scene()
+ buildPort(world,{})
+ const left=warehouses.filter(([,r])=>r<0)
+ assert.equal(left.length,3)
+ const bounds=name=>new Box3().setFromObject(world.getObjectByName(name))
+ const spans=left.map(spec=>bounds(spec[4])).sort((a,b)=>a.min.x-b.min.x)
+ assert.ok(spans[2].max.x<0 && bounds('craft').min.x>0)
+ for(let i=1;i<spans.length;i++)assert.ok(spans[i-1].max.x<spans[i].min.x)
+ const reefs=world.children.filter(o=>o.name.startsWith('Arrecifes '))
+ assert.ok(reefs.length>2)
+ let edge=-Infinity
+ for(const obj of reefs){
+   const p=obj.geometry.attributes.position,kind=obj.geometry.attributes.kind
+   let min=Infinity,max=-Infinity
+   for(let i=0;i<p.count;i++)if(kind.getX(i)===finish.terrazzo){
+     min=Math.min(min,p.getX(i));max=Math.max(max,p.getX(i))
+   }
+   if(Number.isFinite(edge))assert.equal(min,edge)
+   else assert.ok(min<spans[0].min.x)
+   edge=max
+ }
+ assert.ok(edge>bounds('craft').max.x)
+ const promenade=bounds('Arrecifes 0')
+ assert.ok(promenade.min.z< -840 && promenade.max.z> -840 && promenade.max.x>392)
+ for(const obj of world.children){
+   assert.ok(Number.isFinite(obj.geometry.boundingSphere.radius))
+   assert.equal(obj.geometry.attributes.kind.count,obj.geometry.attributes.position.count)
+   obj.geometry.dispose()
+ }
+ world.children[0].material.dispose()
+})
+test('Mapa de superfície com normais, rugosidade e altura reproduzíveis',()=>{
+ const a=surfaceMap(),b=surfaceMap()
+ const {data,width,height}=a.image
+ assert.deepEqual(data,b.image.data)
+ assert.equal(data.length,width*height*4)
+ for(let channel=0;channel<4;channel++){
+   const levels=new Set()
+   for(let i=channel;i<data.length;i+=4)levels.add(data[i])
+   assert.ok(levels.size>32)
+ }
+ a.dispose();b.dispose()
 })

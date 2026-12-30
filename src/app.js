@@ -105,7 +105,16 @@ async function boot(){
  scene=await createScene($('view'))
  await Promise.all(['Script','Classic','Sans'].map(f=>document.fonts.load('36px '+f)))
  lettering();addEventListener('resize',()=>{scene.resize();lettering()})
- scene.nav.attach(launch,interact);enter('home');frame();$('status').hidden=true
+ scene.nav.attach(launch,interact)
+ enter('home')
+ const view=new URLSearchParams(location.search).get('vista')
+ if(view&&view!=='geral'&&[...document.querySelectorAll('[data-preset]')].some(el=>el.dataset.preset===view)){
+   scene.nav.preset(view,true)
+   document.body.classList.add('exploring')
+   $('tip').hidden=true
+   shots=[]
+ }
+ frame();$('status').hidden=true
 }
 boot().catch(e=>{console.error(e);$('status').textContent='Não foi possível iniciar. Abra o arquivo no Chrome ou Safari com WebGL 2 ativado.'})
 let screenLock=null

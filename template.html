@@ -50,6 +50,10 @@ nav button{transition:none}nav button[aria-pressed=true]{background:#ffe5b4;colo
  #actions button{height:37px;font-size:11px;padding:0 12px}#title{top:16%}#actions{top:28%}
 }
 @media(max-width:365px){nav button{padding:0 8px}#actions button{font-size:11px;padding:0 9px}}
+nav{max-width:calc(96vw - 54px);overflow-x:auto;touch-action:pan-x;overscroll-behavior:contain;scrollbar-width:none}
+nav button{flex-shrink:0}
+nav::-webkit-scrollbar{display:none}
+@media(max-width:760px){nav button{padding:0 11px}#list button{padding:3px 8px}}
 </style>
 <canvas id="view" aria-label="Vista do Marco Zero do Recife e da Torre de Cristal. Toque no céu para soltar fogos."></canvas><div id="shade"></div><canvas id="ink"></canvas>
 <header><div class="brand"><svg viewBox="0 0 44 44" fill="none" stroke="currentColor"><circle cx="22" cy="22" r="15"/><path d="M22 1L25 16 35 9 28 19 43 22 28 25 35 35 25 28 22 43 19 28 9 35 16 25 1 22 16 19 9 9 19 16Z" fill="#0a172e"/><path d="M22 1V43L19 28 1 22H43L28 19Z" fill="currentColor"/></svg><div>Recife<span>Marco Zero</span></div></div>
@@ -62,7 +66,7 @@ nav button{transition:none}nav button[aria-pressed=true]{background:#ffe5b4;colo
 <footer id="foot">
 <div id="tip"><span>Arraste para disparar · Dois dedos para girar e ampliar</span><b>Clique para disparar · Botão direito para girar · Roda para zoom</b></div>
 <div id="list" role="group" aria-label="Tipos de fogos"></div>
-<div class="views"><nav aria-label="Vistas da orla"><button data-preset="geral">Geral</button><button data-preset="praca">Praça</button><button data-preset="torre">Torre</button><button data-preset="mar">Mar</button><button data-preset="ceu">Céu</button></nav>
+<div class="views"><nav aria-label="Vistas da orla"><button data-preset="geral">Geral</button><button data-preset="praca">Praça</button><button data-preset="galpoes">Galpões</button><button data-preset="arrecifes">Arrecifes</button><button data-preset="artesanato">Artesanato</button><button data-preset="torre">Torre</button><button data-preset="mar">Mar</button><button data-preset="ceu">Céu</button></nav>
 <button id="toggle" title="Ocultar controles" aria-expanded="true" aria-label="Ocultar controles"><svg viewBox="0 0 24 24"><path d="M6 9L12 15 18 9"/></svg></button></div></footer>
 <div id="status" role="status">Preparando o céu do Recife…</div>
 <script>/*app*/</script></html>

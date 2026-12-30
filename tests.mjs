@@ -99,3 +99,23 @@ test('Mapa de superfície com normais, rugosidade e altura reproduzíveis',()=>{
  }
  a.dispose();b.dispose()
 })
+
+import {readFileSync} from 'node:fs'
+test('Prévia do WhatsApp disponível antes de o cartão executar JavaScript',()=>{
+ const title='Feliz 2027 - De Dellanio e Família'
+ const url='https://dellanio.github.io/reveillon-2027/'
+ const html=readFileSync('docs/index.html','utf8')
+ const head=html.match(/<head>([\s\S]*?)<\/head>/)?.[1]
+ assert.ok(head && Buffer.byteLength(html.slice(0,html.indexOf('</head>')+7))<300000)
+ const tags=Object.fromEntries([...head.matchAll(/<meta property="(og:[^"]+)" content="([^"]+)"/g)].map(m=>[m[1],m[2]]))
+ assert.ok(head.includes('<title>'+title+'</title>'))
+ assert.equal(tags['og:title'],title)
+ assert.equal(tags['og:url'],url)
+ assert.ok(tags['og:description']?.trim())
+ assert.equal(tags['og:image'],url+'feliz-2027.jpg')
+ assert.equal(tags['og:image:type'],'image/jpeg')
+ const picture=readFileSync('docs/feliz-2027.jpg')
+ assert.equal(picture.readUInt16BE(0),0xffd8)
+ assert.ok(picture.length<600000)
+ assert.deepEqual(picture,readFileSync('feliz-2027.jpg'))
+})

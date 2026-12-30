@@ -8,4 +8,5 @@ let licenses=['Wobble-LICENSE','node_modules/three/LICENSE',...fonts.map(([name]
 writeFileSync('index.html',read('template.html','utf8').replace('/*fonts*/',()=>fontcss).replace('/*app*/',()=>js.replaceAll('</script','<\\/script'))+'\n<!-- Wobble FX by dxu, Three.js, fonts\n'+licenses+'-->')
 mkdirSync('docs',{recursive:true})
 copyFileSync('index.html','docs/index.html')
+copyFileSync('feliz-2027.jpg','docs/feliz-2027.jpg')
 writeFileSync('docs/.nojekyll','')

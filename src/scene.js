@@ -1,3 +1,5 @@
+import {buttonTargets} from './fire/placement.js'
+import {createRandom} from './sim/random.ts'
 import {surfaceMap,bakeSun} from './render/finishes.js'
 import {atmosphere} from './render/atmosphere.js'
 import {createRenderer,fitToWindow} from './render/renderer.ts'
@@ -97,7 +99,10 @@ export async function createScene(canvas){
  const nav=navigation(cam,canvas)
  const shared=Object.fromEntries('tail heat randomness glitter crackle drag gravity trails'.split(' ').map(k=>[k,{value:1}]))
  Object.assign(shared,{base:{value:-170},wind:{value:new T.Vector3(3,0,1)},tall:{value:1},shutter:{value:.012}})
- const show=new Show(shared,{segments:19,specks:9})
+ const detail={segments:19,specks:9}
+ const show=new Show(shared,detail),nearShow=new Show(shared,detail)
+ const targetForButton=buttonTargets(createRandom(Date.now()))
+ const buttonTarget=(shot,shots,top)=>targetForButton(cam,shot,shots,innerWidth,innerHeight,top)
  const u={sunDepth:{value:null},sunMatrix:{value:new T.Matrix4()},surface:{value:surfaceMap()},photo:{value:photo},fx:{value:target.texture},mirror:{value:reflection.texture},tm:{value:0},res:{value:new T.Vector2()},unproject:{value:new T.Matrix4()},origin:{value:Array.from({length:4},()=>new T.Vector3(1,0,0))},flash:{value:Array.from({length:4},()=>new T.Color())}}
  const final=atmosphere(r,u,hdr)
  const world=new T.Scene()
@@ -105,6 +110,7 @@ export async function createScene(canvas){
  bg.frustumCulled=false;bg.renderOrder=-2;world.add(bg)
  harbour(world,u)
  bg.visible=false;world.userData.shadow=bakeSun(r,world,u);bg.visible=true
+ world.add(nearShow)
  const water=new T.Mesh(new T.PlaneGeometry(20000,20000,192,192),new T.ShaderMaterial({uniforms:u,vertexShader:`
  uniform float tm;varying vec3 wp;
  void main(){vec4 v=modelMatrix*vec4(position,1.);
@@ -120,7 +126,7 @@ export async function createScene(canvas){
  resize()
  function pass(eye,mirror){
    water.visible=!mirror
-   show.simplify(mirror)
+   show.simplify(mirror);nearShow.simplify(mirror)
    r.setRenderTarget(target);r.render(show,eye)
    const dst=mirror?reflection:final.target
    if(mirror)u.res.value.set(dst.width,dst.height);else u.res.value.copy(size)
@@ -148,7 +154,9 @@ export async function createScene(canvas){
      s.at=[(s.x-.5)*ratio*1950/f,(.5-y+shift*.5)*1950/f,-1950]
      s.size=s.radius*Math.min(2.52,1.6/f)
    }
-   const {lights}=show.pose(shots,time)
+   const {lights}=show.pose(shots.filter(s=>!s.near),time)
+   // Nearby bursts use the scene depth buffer instead of the distant sky.
+   lights.push(...nearShow.pose(shots.filter(s=>s.near),time).lights)
    lights.sort((a,b)=>b.power-a.power)
    for(let i=0;i<4;i++){
      const l=lights[i]
@@ -160,5 +168,5 @@ export async function createScene(canvas){
    if(cam.rotation.x<cam.fov*Math.PI/360+.15)pass(virtual,true)
    pass(cam,false);final.draw(cam)
  }
- return {render,resize,aim,nav}
+ return {render,resize,aim,nav,buttonTarget}
 }

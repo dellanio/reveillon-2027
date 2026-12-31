@@ -120,3 +120,54 @@ test('Prévia do WhatsApp disponível antes de o cartão executar JavaScript',()
  assert.ok(picture.length<600000)
  assert.deepEqual(picture,readFileSync('feliz-2027.jpg'))
 })
+
+import {Vector3} from 'three'
+import {buttonTargets} from './src/fire/placement.js'
+import {flown} from './src/fire/flight.mjs'
+
+test('Disparos dos botões variam de faixa e cabem na tela com giro e zoom',()=>{
+ const formats=Object.values(shells).filter(s=>s.key!=='mine')
+ const lanes=new Set()
+ for(const [w,h,zoom,pitch,yaw,high] of [
+   [390,844,1,0,0,false],[320,568,1.6,.2,Math.PI/2,false],
+   [1366,768,1,0,0,false],[844,390,.72,.07,-1,false],
+   [390,844,4.8,.35,Math.PI,false],[1280,720,1,-.29,.31,true]
+ ]){
+  const focal=Math.min(w*.903,h*1.72)*zoom
+  const cam=new PerspectiveCamera(2*Math.atan(h/(2*focal))*180/Math.PI,w/h,1,18000)
+  cam.rotation.set(pitch,-yaw,0,'YXZ')
+  cam.position.set(20,high?302:0,-120)
+  cam.projectionMatrix.elements[9]=(w<h?.03:-.075)/zoom
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
+  cam.updateMatrixWorld()
+  const target=buttonTargets(createRandom(w+zoom)),shots=[],top=68
+  let last=-1
+  const heights=new Set(),slants=new Set()
+  for(let i=0;i<90;i++){
+   const s={burst:i*.42,shell:formats[i%formats.length]}
+   Object.assign(s,target(cam,s,shots,w,h,top))
+   shots.push(s)
+   const lane=Math.floor(3*s.x)
+   assert.notEqual(lane,last)
+   last=lane
+   lanes.add(lane)
+   if(i%3===2){assert.equal(lanes.size,3);lanes.clear()}
+   const p=new Vector3(...s.at).project(cam)
+   assert.ok(Math.abs((p.x+1)/2-s.x)<1e-6 && Math.abs((1-p.y)/2-s.y)<1e-6)
+   assert.ok(p.z<1&&p.z> -1)
+   assert.equal(s.near,high)
+   const depth=-new Vector3(...s.at).applyMatrix4(cam.matrixWorldInverse).z
+   const radius=focal*s.size*Math.max(...s.shell.parts.map(a=>flown(a.speed,a.carry,a.life)))/depth
+   assert.ok(radius>0 && radius<Math.min(s.x,1-s.x)*w)
+   assert.ok(s.y*h-radius>=top && s.y*h+radius<h*.62)
+   heights.add(Math.round(s.y*h))
+   slants.add(Math.sign(new Vector3(...s.ground).sub(new Vector3(...s.at)).dot(new Vector3().setFromMatrixColumn(cam.matrixWorld,0))))
+   if(s.shell.key==='heart'||s.shell.key==='ring'){
+    const normal=new Vector3(0,0,1).applyMatrix3(s.facing)
+    assert.ok(normal.dot(cam.getWorldDirection(new Vector3()))< -.999)
+   }
+  }
+  assert.ok(heights.size>6)
+  assert.equal(slants.size,2)
+ }
+})

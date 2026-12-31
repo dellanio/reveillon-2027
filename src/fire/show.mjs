@@ -45,18 +45,20 @@ export class Show extends T.Scene {
   }
 
   // One part of a shell. The meshes for it are made when they're needed and then used again.
-  drawPart(key, numbers, {shell, at, seed, colors}, age, climb = 0) {
+  drawPart(key, numbers, {shell, at, seed, colors, ground, facing}, age, climb = 0) {
     if (!this.shapes.has(key)) this.shapes.set(key, Object.assign(new Shape(numbers.arrows()), {once: shell.once && !climb}));
     this.drawn.add(key);
     const sparks = this.slots[this.used] ??= new Sparks(this.shared), {uniforms} = sparks;
     if (this.used++ === this.children.length) this.add(sparks);
     const [first, last, dust] = [numbers.first, numbers.last, numbers.dust].map(name => tint(name, colors));
     sparks.load(this.shapes.get(key), {...numbers, first, last, dust}, this.detail, age);
-    // Nobody can aim a shell so that it opens exactly toward the crowd, except for letters.
+    // Button previews of flat shapes face the viewer at the instant of launch.
     const tilt = shell.flat ? 0 : new Random(seed).range(-.5, .5);
-    uniforms.spin.value.setFromMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(tilt, tilt, tilt * .6, 'YXZ')));
+    if (facing) uniforms.spin.value.copy(facing);
+    else uniforms.spin.value.setFromMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(tilt, tilt, tilt * .6, 'YXZ')));
     uniforms.origin.value.set(...at);
-    uniforms.ground.value.set(at[0]*.91 + new Random(seed).range(-18,18), this.shared.base.value, at[2]);
+    if (ground) uniforms.ground.value.fromArray(ground);
+    else uniforms.ground.value.set(at[0]*.91 + new Random(seed).range(-18,18), this.shared.base.value, at[2]);
     uniforms.age.value = age;
     uniforms.climb.value = climb;
     uniforms.seed.value = seed;

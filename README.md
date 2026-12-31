@@ -11,7 +11,7 @@ Abra index.html em navegador com WebGL 2 e Web Audio. Nenhum servidor é necess�
 - Assistir agora inicia a contagem de três segundos.
 - Esperar a virada usa o relógio do aparelho e a meia-noite de 1º de janeiro de 2027 no Recife (03h UTC). Antes do evento, deixe a aba ativa, com a hora automática do sistema habilitada. O navegador pode recusar a solicitação de manter a tela acesa. A opção desaparece após a virada.
 - O som é liberado ao tocar no botão de início. O ícone de alto-falante liga e desliga o áudio.
-- O espetáculo dura cerca de 26 segundos. Desde a abertura, deslize a barra no rodapé para escolher entre nove formatos de fogos e o modo Surpresa. Selecionar um formato dispara uma amostra. Toque ou arraste no céu para lançar outros. A tecla de espaço também lança um fogo quando o foco está fora dos botões.
+- O espetáculo dura cerca de 26 segundos. Desde a abertura, deslize a barra no rodapé para escolher entre nove formatos de fogos e o modo Surpresa. Cada toque em um botão lança uma amostra. Em sequência, os disparos percorrem a esquerda, o centro e a direita em grupos de três, com ordem e altura aleatórias. A tecla de espaço também dispara quando o foco está fora dos botões. Para escolher o ponto de explosão, toque ou arraste no céu.
 - No celular, arraste um dedo para lançar uma sequência. Arraste dois dedos para olhar ao redor e faça pinça para aproximar ou afastar. Os disparos continuam durante a navegação.
 - No computador, use o botão direito para girar e a roda para o zoom. As setas e as teclas + e − também funcionam.
 - Deslize a faixa de câmeras para escolher Geral, Praça, Galpões, Arrecifes, Artesanato, Torre, Mar ou Céu. Geral e a tecla 0 restauram a vista inicial. A seta para baixo recolhe os controles.

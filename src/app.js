@@ -47,13 +47,21 @@ function interact(){
  document.body.classList.add('exploring')
  $('tip').hidden=true;unlock()
 }
-function launch(x,y,button=false){
+function launch(x,y){
+ const button=x===undefined
  const t=timeAt(now(),start)
  if(!button&&t-prior<.19)return
  prior=t;interact()
  add(t+1.04,x,y,selected,.78+random()*.35,-1,1.04)
  const s=shots.at(-1)
- Object.assign(s,{intro:false,manual:true,at:scene.aim(x,y),size:s.radius*(innerWidth<innerHeight?1.7:1)})
+ s.intro=false;s.manual=true
+ if(button){
+   const top=Math.max($('actions').getBoundingClientRect().bottom,$('sound').getBoundingClientRect().bottom)
+   Object.assign(s,scene.buttonTarget(s,shots,top+6))
+ }else{
+   s.at=scene.aim(x,y)
+   s.size=s.radius*(innerWidth<innerHeight?1.7:1)
+ }
  if(shots.filter(f=>f.manual).length>15)shots.splice(shots.findIndex(f=>f.manual),1)
 }
 for(const [k,name] of Object.entries(types)){
@@ -61,14 +69,14 @@ for(const [k,name] of Object.entries(types)){
  el.innerHTML=portrait(k==='surprise'?null:k)+name
  el.setAttribute('aria-pressed',k===selected);el.onclick=()=>{
  selected=k;for(const b of $('list').children)b.setAttribute('aria-pressed',b===el)
- el.scrollIntoView({block:'nearest',inline:'nearest'});launch(.32+random()*.36,.19+random()*.11,true)
+ el.scrollIntoView({block:'nearest',inline:'nearest'});launch()
  }
  $('list').append(el)
 }
 $('go').onclick=$('again').onclick=()=>{unlock();enter('play')}
 $('home').onclick=()=>enter('home')
 $('live').onclick=()=>{unlock();enter(now()>=midnight?'play':'live')}
-addEventListener('keydown',e=>{if(e.key==='Escape')enter('home');if(e.code==='Space'&&e.target===document.body)launch(.25+random()*.5,.21)})
+addEventListener('keydown',e=>{if(e.key==='Escape')enter('home');if(e.code==='Space'&&e.target===document.body)launch()})
 function frame(){
  const t=timeAt(now(),start)
  if(mode==='home'){
